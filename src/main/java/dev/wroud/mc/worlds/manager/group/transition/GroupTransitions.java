@@ -157,7 +157,6 @@ public final class GroupTransitions {
   }
 
   public CompletableFuture<Boolean> returnTo(WorldGroup group, ServerPlayer player) {
-    var uuid = player.getUUID();
     var saved = this.profiles.load(group.id(), player.nameAndId()).map(GroupProfiles::positionOf)
         .filter(position -> position.position().isPresent()
             && position.dimension().filter(key -> group.contains(key.identifier())).isPresent());
@@ -167,8 +166,8 @@ public final class GroupTransitions {
       return CompletableFuture.failedFuture(new WorldsException(WorldsCreator.NOT_LOADED, dimension.identifier()));
     }
     return level.whenReady().thenApply(ready -> {
-      var current = this.server.getPlayerList().getPlayer(uuid);
-      if (current == null || current.isDeadOrDying() || group.id().equals(groupOf(current))) {
+      var current = player.connection.player;
+      if (current.hasDisconnected() || current.isDeadOrDying() || group.id().equals(groupOf(current))) {
         return false;
       }
       return current.teleport(saved.map(position -> at(ready, position))

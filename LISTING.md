@@ -182,9 +182,9 @@ Put the save, or its zip, next to the server world. Older Minecraft versions are
 
 ## Recent updates
 
+- **2.3.3** Mods can send a player back into a group while the player is joining the server.
 - **2.3.2** Support for Minecraft 26.4 Pre-Release 2.
 - **2.3.1** Support for Minecraft 26.4 Pre-Release 1.
-- **2.3.0** A group can have its own spawn protection, or none.
 
 The full history is in the [changelog](https://github.com/Wroud/mc-worlds/blob/main/CHANGELOG.md).
 

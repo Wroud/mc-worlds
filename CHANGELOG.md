@@ -14,6 +14,12 @@
 
 ### Security
 
+## 2.3.3 - 2026-12-01
+
+### Fixed
+
+- Mods can send a player back into a group while the player is joining the server.
+
 ## 2.3.2 - 2026-11-27
 
 ### Added
