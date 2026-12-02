@@ -14,6 +14,12 @@
 
 ### Security
 
+## 2.3.4 - 2026-12-02
+
+### Added
+
+- Support for Minecraft 26.4 Pre-Release 3 (Fabric API 0.168.1+26.4).
+
 ## 2.3.3 - 2026-12-01
 
 ### Fixed
