@@ -8,6 +8,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 
 import dev.wroud.mc.worlds.manager.group.transition.GroupTransitions;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
@@ -66,6 +67,16 @@ public abstract class SwitchPlayerListMixin {
         var transitions = GroupTransitions.of(this.server);
         if (transitions == null || !transitions.save((ServerPlayer) player)) {
             original.call(storage, player);
+        }
+    }
+
+    @WrapOperation(
+            method = "placeNewPlayer",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/server/players/PlayerList;broadcastSystemMessage(Lnet/minecraft/network/chat/Component;Z)V"))
+    private void mcworlds$switchIsNoJoin(PlayerList playerList, Component message, boolean overlay,
+            Operation<Void> original, @Local(argsOnly = true) ServerPlayer player) {
+        if (!GroupTransitions.isSwitching(player)) {
+            original.call(playerList, message, overlay);
         }
     }
 }

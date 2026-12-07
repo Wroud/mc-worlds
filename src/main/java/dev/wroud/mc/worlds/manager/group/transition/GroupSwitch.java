@@ -1,6 +1,9 @@
 package dev.wroud.mc.worlds.manager.group.transition;
 
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import dev.wroud.mc.worlds.McWorld;
 import dev.wroud.mc.worlds.McWorldMod;
@@ -11,6 +14,7 @@ import dev.wroud.mc.worlds.mixin.groups.ServerPlayerAccessor;
 import dev.wroud.mc.worlds.mixin.groups.StatsCounterAccessor;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundAwardStatsPacket;
 import net.minecraft.network.protocol.game.ClientboundChangeDifficultyPacket;
@@ -19,7 +23,9 @@ import net.minecraft.network.protocol.game.ClientboundPlayerAbilitiesPacket;
 import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.ClientboundSetDefaultSpawnPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetExperiencePacket;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.stats.Stat;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
@@ -30,9 +36,20 @@ import net.minecraft.world.level.storage.ValueInput;
 
 final class GroupSwitch {
   private final GroupProfiles profiles;
+  private final Map<UUID, Switching> switching = new ConcurrentHashMap<>();
+
+  private record Switching(ServerPlayer old, TeleportTransition target) {
+  }
 
   GroupSwitch(GroupProfiles profiles) {
     this.profiles = profiles;
+  }
+
+  boolean canReconfigure(ServerPlayer player) {
+    return player.getClass() == ServerPlayer.class
+        && player.connection.getClass() == ServerGamePacketListenerImpl.class
+        && player.connection.isAcceptingMessages()
+        && this.profiles.storageId(player.nameAndId()).equals(player.getUUID());
   }
 
   static void settle(ServerPlayer player) {
@@ -43,6 +60,56 @@ final class GroupSwitch {
     player.closeContainer();
     player.removeVehicle();
     player.ejectPassengers();
+  }
+
+  boolean isSwitching(UUID uuid) {
+    return this.switching.containsKey(uuid);
+  }
+
+  void abandon(UUID uuid) {
+    this.switching.remove(uuid);
+  }
+
+  void reconfigure(ServerPlayer old, ServerPlayer source, TeleportTransition target) {
+    var level = target.newLevel();
+    var move = PositionMoveRotation.calculateAbsolute(PositionMoveRotation.of(old), PositionMoveRotation.of(target),
+        target.relatives());
+    this.switching.put(old.getUUID(), new Switching(old, target));
+    ServerPlayNetworking.reconfigure(old);
+    if (source != old) {
+      this.saveLeaving(old, source, GroupProfiles.groupOf(old), WorldGroups.groupOrDefault(level));
+    }
+    this.profiles.writeArrival(old, level, move);
+  }
+
+  void finish(ServerPlayer player) {
+    var switched = this.switching.remove(player.getUUID());
+    if (switched == null) {
+      return;
+    }
+    if (switched.target().missingRespawnBlock()) {
+      player.connection
+          .send(new ClientboundGameEventPacket(ClientboundGameEventPacket.NO_RESPAWN_BLOCK_AVAILABLE, 0.0F));
+    }
+    player.setPortalCooldown();
+    arrived(switched.old(), player, switched.target());
+  }
+
+  private void saveLeaving(ServerPlayer old, ServerPlayer source, Identifier from, Identifier to) {
+    source.setAttached(GroupProfiles.MARKER, from);
+    ((PlayerListAccessor) old.level().getServer().getPlayerList()).mcworlds$save(source);
+    if (source != old && !TemporaryIds.isTemporary(from) && TemporaryIds.isTemporary(to)) {
+      this.profiles.deleteRecord(old.getUUID());
+    }
+  }
+
+  private static void arrived(ServerPlayer old, ServerPlayer player, TeleportTransition target) {
+    var from = GroupProfiles.groupOf(old);
+    var to = GroupProfiles.groupOf(player);
+    McWorld.AFTER_SWITCH.invoker().afterSwitch(old, player, from, to);
+    target.postTeleportTransition().onTransition(player);
+    McWorldMod.LOGGER.info("{} switched from group {} to {} in {}", player.getPlainTextName(), from, to,
+        player.level().dimension().identifier());
   }
 
   ServerPlayer run(ServerPlayer old, ServerPlayer source, TeleportTransition target,
@@ -56,12 +123,7 @@ final class GroupSwitch {
     var move = PositionMoveRotation.calculateAbsolute(PositionMoveRotation.of(old), PositionMoveRotation.of(target),
         target.relatives());
 
-    source.setAttached(GroupProfiles.MARKER, from);
-    ((PlayerListAccessor) playerList).mcworlds$save(source);
-    var enteredByDeath = source != old && !TemporaryIds.isTemporary(from) && TemporaryIds.isTemporary(to);
-    if (enteredByDeath) {
-      this.profiles.deleteRecord(uuid);
-    }
+    this.saveLeaving(old, source, from, to);
     old.getEnderPearls().forEach(pearl -> pearl.setRemoved(Entity.RemovalReason.UNLOADED_WITH_PLAYER));
 
     boolean listed = playerList.getPlayers().remove(old);
@@ -134,10 +196,7 @@ final class GroupSwitch {
     player.connection.resetPosition();
 
     ((PlayerListAccessor) playerList).mcworlds$save(player);
-    McWorld.AFTER_SWITCH.invoker().afterSwitch(old, player, from, to);
-    target.postTeleportTransition().onTransition(player);
-    McWorldMod.LOGGER.info("{} switched from group {} to {} in {}", player.getPlainTextName(), from, to,
-        level.dimension().identifier());
+    arrived(old, player, target);
     return player;
   }
 }

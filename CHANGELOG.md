@@ -14,6 +14,16 @@
 
 ### Security
 
+## 2.3.0.1 - 2026-12-07
+
+### Changed
+
+- Switching world groups shows a short loading screen, and other mods see the switch as leaving and joining.
+
+### Fixed
+
+- Permissions from LuckPerms and other join-time player setup lost after a world group switch until relog [#14](https://github.com/Wroud/mc-worlds/issues/14)
+
 ## 2.3.0 - 2026-11-22
 
 ### Added
