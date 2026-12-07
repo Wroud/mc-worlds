@@ -88,6 +88,10 @@ tasks.named("sourcesJar") {
 
 val githubRepository = providers.environmentVariable("GITHUB_REPOSITORY").getOrElse("wroud/mc-worlds")
 
+changelog {
+    headerParserRegex = """(\d+(?:\.\d+){2,3})""".toRegex()
+}
+
 publishMods {
     dryRun = providers.environmentVariable("DRY_RUN").orNull == "true" ||
         listOf("CURSEFORGE_TOKEN", "MODRINTH_TOKEN").any { providers.environmentVariable(it).orNull.isNullOrEmpty() }

@@ -56,7 +56,7 @@ jobs:
 
   listing:
     needs: release
-    if: inputs.platforms == 'all' || inputs.platforms == 'modrinth'
+    if: github.ref_name == github.event.repository.default_branch && (inputs.platforms == 'all' || inputs.platforms == 'modrinth')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
