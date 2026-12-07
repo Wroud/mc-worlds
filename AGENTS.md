@@ -35,6 +35,10 @@ done
 
 Per-mod values are in `.claude/mod-skills.env`.
 
+## Branches
+
+`main` is the current line. A branch named after a Minecraft version (`26.3`) is a supported line: bug fixes only, versions `<released version>.<n>` (`2.3.0.1`), and releases that upload files without syncing the store page. Every fix there is also ported to `main`. Steps are in `mod-release` > Supported Minecraft line.
+
 ## Conventions
 
 - Add a server-wide operation to `McWorld` and a group operation to `WorldGroup`, then call it from a command in `command/`, registered in `WorldsCommands`. Text goes through `Component.translatable`, with keys in `src/main/resources/assets/mc-worlds/lang/en_us.json`.
