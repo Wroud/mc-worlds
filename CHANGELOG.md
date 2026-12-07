@@ -14,6 +14,12 @@
 
 ### Security
 
+## 2.3.7 - 2026-12-08
+
+### Added
+
+- Support for Minecraft 26.4 Release Candidate 2 (Fabric API 0.169.2+26.4).
+
 ## 2.3.6 - 2026-12-07
 
 ### Changed
