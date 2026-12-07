@@ -24,14 +24,17 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.NameAndId;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.util.Util;
 import net.minecraft.util.datafix.DataFixTypes;
+import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.Vec2;
 
 final class GroupProfiles {
   static final AttachmentType<Identifier> MARKER = AttachmentRegistry.create(McWorldMod.id("profile_group"),
@@ -117,6 +120,13 @@ final class GroupProfiles {
           .ifPresent(home -> record.put(HOME, home));
     }
     this.write(this.recordFile(player.getUUID()), record);
+  }
+
+  void writeArrival(ServerPlayer player, ServerLevel level, PositionMoveRotation move) {
+    var where = new ServerPlayer.SavedPosition(Optional.of(level.dimension()), Optional.of(move.position()),
+        Optional.of(new Vec2(move.yRot(), move.xRot())));
+    this.writeRecord(player, WorldGroups.groupOrDefault(level),
+        (CompoundTag) ServerPlayer.SavedPosition.MAP_CODEC.codec().encodeStart(NbtOps.INSTANCE, where).getOrThrow());
   }
 
   private Optional<CompoundTag> homeFor(CompoundTag old) {

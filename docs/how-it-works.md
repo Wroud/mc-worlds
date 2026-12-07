@@ -41,7 +41,7 @@ A group is a named set of worlds that act as one vanilla world. Worlds stay outs
 
 ## Moving between groups
 
-Going to a world in another group, by any teleport or respawn, is a group switch. It runs at the end of the tick and works like a vanilla respawn: the player is saved, then rebuilt from their copy for the target group.
+Going to a world in another group, by any teleport or respawn, is a group switch. It runs at the end of the tick and works like a relog on the same connection: the player is saved, then joins again with their copy for the target group.
 
 - The player closes menus and leaves their vehicle first, and held items return to the inventory.
 - The first visit to a group starts empty, as on a first join.

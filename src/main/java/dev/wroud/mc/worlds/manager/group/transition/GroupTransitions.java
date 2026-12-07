@@ -23,6 +23,8 @@ import dev.wroud.mc.worlds.mixin.groups.PlayerListAccessor;
 import dev.wroud.mc.worlds.mixin.groups.ServerPlayerAccessor;
 import dev.wroud.mc.worlds.server.level.CustomServerLevel;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerConfigurationConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.impl.attachment.AttachmentTargetImpl;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
@@ -48,6 +50,10 @@ public final class GroupTransitions {
   private final Set<String> reportedPaths = ConcurrentHashMap.newKeySet();
   private final Set<Identifier> deletedGroups = ConcurrentHashMap.newKeySet();
   private final Set<UUID> leaving = ConcurrentHashMap.newKeySet();
+  private final Map<ServerPlayer, Respawn> respawning = new ConcurrentHashMap<>();
+
+  private record Respawn(TeleportTransition info, boolean keepAll) {
+  }
 
   public GroupTransitions(MinecraftServer server, WorldGroups groups) {
     this.server = server;
@@ -61,7 +67,30 @@ public final class GroupTransitions {
       if (GroupProfiles.markerOf(player) == null) {
         player.setAttached(GroupProfiles.MARKER, WorldGroups.groupOrDefault(player.level()));
       }
+      var transitions = of(player.level().getServer());
+      if (transitions != null) {
+        transitions.switcher.finish(player);
+      }
     });
+    ServerPlayConnectionEvents.DISCONNECT.register((listener, server) -> abandon(server, listener.player.getUUID()));
+    ServerConfigurationConnectionEvents.DISCONNECT
+        .register((listener, server) -> abandon(server, listener.getOwner().id()));
+  }
+
+  private static void abandon(MinecraftServer server, UUID uuid) {
+    var transitions = of(server);
+    if (transitions != null) {
+      transitions.switcher.abandon(uuid);
+    }
+  }
+
+  public static boolean isSwitching(ServerPlayer player) {
+    return isSwitching(player.level().getServer(), player.getUUID());
+  }
+
+  public static boolean isSwitching(MinecraftServer server, UUID uuid) {
+    var transitions = of(server);
+    return transitions != null && transitions.switcher.isSwitching(uuid);
   }
 
   public static @Nullable GroupTransitions of(MinecraftServer server) {
@@ -95,10 +124,15 @@ public final class GroupTransitions {
     if (transition == null) {
       return false;
     }
-    this.pending.put(player, new TeleportTransition(transition.newLevel(), transition.position(),
-        transition.deltaMovement(), transition.yRot(), transition.xRot(), transition.missingRespawnBlock(),
-        transition.asPassenger(), transition.relatives(), transition.postTeleportTransition().then(action)));
+    this.pending.put(player, then(transition, action));
     return true;
+  }
+
+  private static TeleportTransition then(TeleportTransition transition,
+      TeleportTransition.PostTeleportTransition action) {
+    return new TeleportTransition(transition.newLevel(), transition.position(), transition.deltaMovement(),
+        transition.yRot(), transition.xRot(), transition.missingRespawnBlock(), transition.asPassenger(),
+        transition.relatives(), transition.postTeleportTransition().then(action));
   }
 
   public boolean returnHome(ServerPlayer player) {
@@ -224,7 +258,7 @@ public final class GroupTransitions {
   }
 
   public void drain() {
-    if (this.pending.isEmpty() && this.deletedGroups.isEmpty()) {
+    if (this.pending.isEmpty() && this.respawning.isEmpty() && this.deletedGroups.isEmpty()) {
       return;
     }
     var batch = List.copyOf(this.pending.entrySet());
@@ -243,11 +277,28 @@ public final class GroupTransitions {
         continue;
       }
       var oldLevel = player.level();
+      var transition = then(entry.getValue(), arrived -> {
+        if (arrived.level() != oldLevel) {
+          ((ServerPlayerAccessor) arrived).mcworlds$triggerDimensionChangeTriggers(oldLevel);
+        }
+      });
       GroupSwitch.settle(player);
-      var switched = this.switcher.run(player, player, entry.getValue(), Entity.RemovalReason.CHANGED_DIMENSION);
-      if (switched.level() != oldLevel) {
-        ((ServerPlayerAccessor) switched).mcworlds$triggerDimensionChangeTriggers(oldLevel);
+      if (this.switcher.canReconfigure(player)) {
+        this.switcher.reconfigure(player, player, transition);
+      } else {
+        this.switcher.run(player, player, transition, Entity.RemovalReason.CHANGED_DIMENSION);
       }
+    }
+    var respawns = List.copyOf(this.respawning.entrySet());
+    this.respawning.clear();
+    for (var entry : respawns) {
+      var player = entry.getKey();
+      if (!this.switcher.canReconfigure(player)) {
+        continue;
+      }
+      var info = entry.getValue().info();
+      GroupSwitch.settle(player);
+      this.switcher.reconfigure(player, entry.getValue().keepAll() ? player : this.deathState(player, info), info);
     }
     List.copyOf(this.deletedGroups).forEach(this::deleteUnusedProfiles);
   }
@@ -263,7 +314,6 @@ public final class GroupTransitions {
   }
 
   public @Nullable ServerPlayer respawn(ServerPlayer player, boolean keepAll, Entity.RemovalReason reason) {
-    var level = player.level();
     var group = GroupProfiles.groupOf(player);
     var goHome = (this.leaving.remove(player.getUUID()) || this.isClosed(group)) && TemporaryIds.isTemporary(group);
     var info = goHome ? this.homeTransition(player)
@@ -271,22 +321,26 @@ public final class GroupTransitions {
     if (!needsSwitch(player, info.newLevel())) {
       return null;
     }
-    GroupSwitch.settle(player);
-    var source = player;
-    if (!keepAll) {
-      var deathState = new ServerPlayer(this.server, level, player.getGameProfile(), player.clientInformation());
-      deathState.connection = player.connection;
-      deathState.restoreFrom(player, false);
-      AttachmentTargetImpl.transfer(player, deathState, true);
-      deathState.snapTo(player.position(), player.getYRot(), player.getXRot());
-      if (!info.missingRespawnBlock()) {
-        deathState.copyRespawnPosition(player);
-      }
-      player.entityTags().forEach(deathState::addTag);
-      player.getPostEffects().forEach(deathState::addPostEffect);
-      source = deathState;
+    if (this.switcher.canReconfigure(player)) {
+      this.respawning.put(player, new Respawn(info, keepAll));
+      return player;
     }
-    return this.switcher.run(player, source, info, reason);
+    GroupSwitch.settle(player);
+    return this.switcher.run(player, keepAll ? player : this.deathState(player, info), info, reason);
+  }
+
+  private ServerPlayer deathState(ServerPlayer player, TeleportTransition info) {
+    var deathState = new ServerPlayer(this.server, player.level(), player.getGameProfile(), player.clientInformation());
+    deathState.connection = player.connection;
+    deathState.restoreFrom(player, false);
+    AttachmentTargetImpl.transfer(player, deathState, true);
+    deathState.snapTo(player.position(), player.getYRot(), player.getXRot());
+    if (!info.missingRespawnBlock()) {
+      deathState.copyRespawnPosition(player);
+    }
+    player.entityTags().forEach(deathState::addTag);
+    player.getPostEffects().forEach(deathState::addPostEffect);
+    return deathState;
   }
 
   public boolean save(ServerPlayer player) {

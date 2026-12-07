@@ -159,7 +159,9 @@ McWorld.GROUP_DELETED.register((server, group) -> { });
 - `AFTER_SWITCH` fires on every group switch, once the new player is in the level and saved. `oldPlayer` is still readable, and `isDeadOrDying()` on it tells a death from a teleport. To move the new player here, use a cross-group teleport or wait a tick.
 - `GROUP_DELETED` fires when a group's player folder goes: at the end of the tick, or when the last player holding it leaves. It doesn't fire for the startup sweep, so a mod that keeps data per temporary group removes it at `SERVER_STARTED` with `isTemporary`, as those ids are never reused. A deletion still pending when the server stops fires nothing.
 
-On a group switch, Fabric's `AFTER_PLAYER_CHANGE_LEVEL` fires if the level changed through a teleport. `AFTER_RESPAWN` doesn't fire, because with `alive=true` Fabric would copy every attachment over the target group's data. `COPY_FROM` fires only on a death that respawns in another group, for a throwaway player. `JOIN` and `LEAVE` don't fire.
+On a group switch, Fabric's `AFTER_PLAYER_CHANGE_LEVEL` fires if the level changed through a teleport. `AFTER_RESPAWN` doesn't fire, because with `alive=true` Fabric would copy every attachment over the target group's data. `COPY_FROM` fires only on a death that respawns in another group, for a throwaway player.
+
+A player with a client switches by a logout and login on the same connection, so Fabric's `ServerPlayerEvents.LEAVE`, `ServerPlayerEvents.JOIN` and `ServerPlayConnectionEvents.JOIN` fire on every switch, before `AFTER_SWITCH`. Players without a client are rebuilt in place and fire none of them.
 
 ### Per-group mod data
 
