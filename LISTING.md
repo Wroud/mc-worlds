@@ -182,9 +182,9 @@ Put the save, or its zip, next to the server world. Older Minecraft versions are
 
 ## Recent updates
 
+- **2.3.8** Support for Minecraft 26.4.
 - **2.3.7** Support for Minecraft 26.4 Release Candidate 2.
 - **2.3.6** Permissions from LuckPerms and other mods stay after a world group switch.
-- **2.3.5** Support for Minecraft 26.4 Release Candidate 1.
 
 The full history is in the [changelog](https://github.com/Wroud/mc-worlds/blob/main/CHANGELOG.md).
 
