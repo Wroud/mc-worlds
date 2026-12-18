@@ -15,7 +15,10 @@ import dev.wroud.mc.worlds.WorldsGameRules;
 import dev.wroud.mc.worlds.manager.group.WorldGroups;
 import dev.wroud.mc.worlds.network.GameRuleOriginsPayload;
 import dev.wroud.mc.worlds.network.GameRuleOriginsPayload.Origin;
+import net.fabricmc.fabric.api.event.registry.RegistryAttribute;
+import net.fabricmc.fabric.api.event.registry.RegistryAttributeHolder;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.impl.registry.sync.RegistryAttributeImpl;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EntityEvent;
 import net.minecraft.core.registries.Registries;
@@ -39,6 +42,11 @@ public final class PerWorldGameRules {
   public static final SavedDataType<GameRuleMap> TYPE = type(McWorldMod.id("game_rules"));
   public static final TagKey<GameRule<?>> GLOBAL = TagKey.create(Registries.GAME_RULE, McWorldMod.id("global"));
   public static final ScopedValue<GameRuleMap> CHANGED_MAP = ScopedValue.newInstance();
+
+  public static void allowClientsWithoutModRules() {
+    ((RegistryAttributeImpl) RegistryAttributeHolder.get(Registries.GAME_RULE)).getAttributes()
+        .remove(RegistryAttribute.SYNCED);
+  }
 
   public static SavedDataType<GameRuleMap> type(Identifier id) {
     return new SavedDataType<>(id, GameRuleMap.TYPE.constructor(), GameRuleMap.TYPE.codec(),

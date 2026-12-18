@@ -14,6 +14,16 @@
 
 ### Security
 
+## 2.3.9 - 2026-12-18
+
+### Added
+
+- Support for Minecraft 26.4.1 (Fabric API 0.169.5+26.4.1).
+
+### Fixed
+
+- Players without Worlds installed can join again on Minecraft 26.4.1.
+
 ## 2.3.8 - 2026-12-09
 
 ### Added

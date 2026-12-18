@@ -54,6 +54,8 @@ public class McWorldMod implements ModInitializer {
             }
         });
 
+        ServerLifecycleEvents.SERVER_STARTING.register(serverInstance -> PerWorldGameRules.allowClientsWithoutModRules());
+
         ServerLifecycleEvents.SERVER_STARTED.register(serverInstance -> getManager(serverInstance)
                 .ifPresent(manager -> manager.getTemporaryStorage().clear()));
 

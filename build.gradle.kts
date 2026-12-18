@@ -4,7 +4,7 @@ import java.net.HttpURLConnection
 import java.net.URI
 
 plugins {
-    id("net.fabricmc.fabric-loom") version "1.19-SNAPSHOT"
+    id("net.fabricmc.fabric-loom") version "1.20-SNAPSHOT"
     id("maven-publish")
     id("me.modmuss50.mod-publish-plugin") version "1.0.0"
     id("org.jetbrains.changelog") version "2.4.0"
