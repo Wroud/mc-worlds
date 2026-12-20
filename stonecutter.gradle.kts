@@ -7,4 +7,5 @@ stonecutter active "latest"
 changelog {
     path = rootProject.file("CHANGELOG.md").path
     version = findProperty("mod_version") as String
+    headerParserRegex = """(\d+(?:\.\d+){2,3})""".toRegex()
 }
