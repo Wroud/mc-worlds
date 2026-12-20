@@ -11,6 +11,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import dev.wroud.mc.worlds.manager.DefaultServerLevelProvider;
 import dev.wroud.mc.worlds.manager.ServerLevelProvider;
+import dev.wroud.mc.worlds.mixin.DerivedLevelDataAccessor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.Identifier;
@@ -20,12 +21,13 @@ import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.border.WorldBorder.Settings;
 import net.minecraft.world.level.dimension.LevelStem;
-import net.minecraft.world.level.storage.ServerLevelData;
+import net.minecraft.world.level.storage.DerivedLevelData;
 import net.minecraft.world.level.storage.WorldData;
 import net.minecraft.world.level.timers.TimerCallbacks;
 import net.minecraft.world.level.timers.TimerQueue;
 
-public class WorldsLevelData implements ServerLevelData {
+// Cardinal Components adds a method to LevelData that only PrimaryLevelData and DerivedLevelData implement
+public class WorldsLevelData extends DerivedLevelData {
 
   public static final Codec<WorldsLevelData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
       WorldGeneratorData.CODEC.fieldOf("core").forGetter(ld -> ld.generator),
@@ -63,6 +65,7 @@ public class WorldsLevelData implements ServerLevelData {
   public WorldsLevelData(WorldGeneratorData generator, WorldSettingsData state,
       WorldWanderingTraderData wanderingTrader, WorldWeatherData weather,
       TimerQueue<MinecraftServer> scheduledEvents) {
+    super(null, null);
     this.generator = generator;
     this.settings = state;
     this.wanderingTrader = wanderingTrader;
@@ -268,6 +271,7 @@ public class WorldsLevelData implements ServerLevelData {
 
   public void setWorldData(WorldData worldData) {
     this.worldData = worldData;
+    ((DerivedLevelDataAccessor) this).mcworlds$setWrapped(worldData.overworldData());
   }
 
   @Override

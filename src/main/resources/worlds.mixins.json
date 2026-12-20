@@ -22,6 +22,7 @@
     "fixes.ServerPlayerTeleportMixin",
     "fixes.TheEndGatewayBlockEntityMixin",
     "fixes.ThrownEnderpearlMixin",
+    "DerivedLevelDataAccessor",
     "EntityMixin",
     "ExecuteCommandMixin",
     "MinecraftServerAccessor",

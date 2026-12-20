@@ -14,6 +14,12 @@
 
 ### Security
 
+## 1.8.0.1 - 2026-12-21
+
+### Fixed
+
+- Entering a created world no longer crashes the server when the full Cardinal Components library is installed.
+
 ## 1.8.0 - 2025-12-12
 
 ### Added
